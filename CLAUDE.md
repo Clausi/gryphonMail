@@ -17,7 +17,8 @@ file only adds what is specific to GryphonMail.
   them. Do not add code for them.
 - Client differences go through `Core/Compat.lua` (inbox update and page buttons, names with or
   without realm).
-- `Core/Names.lua` is the reference implementation of `ns.Names` for the other addons.
+- `Core/Names.lua` is shared with the other addons (master `~/.claude/shared/Core/Names.lua`,
+  synced with `sync-shared.sh`): change the master, not this copy.
 
 ## Names and mail
 
