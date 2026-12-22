@@ -32,7 +32,6 @@ L["SEND_TO_CHARACTER_NONE"] = "Noch keine anderen Charaktere deiner Fraktion und
 L["SEND_TO_FRIENDS_EMPTY"] = "Keine Charaktere in deiner Freundesliste"
 L["SEND_TO_GUILD_NONE"] = "Du bist in keiner Gilde"
 L["SEND_TO_GUILD_EMPTY"] = "Keine weiteren Gildenmitglieder geladen"
-L["NAME_RANGE"] = "%s - %s"
 L["SEND_ATTACH_HINT_ALL"] = "Alt-Klick auf ein Item in den Taschen: alle Stapel davon anhängen"
 L["SEND_ATTACH_HINT_REMOVE"] = "Alt-Rechtsklick: alle Anhänge entfernen"
 L["SEND_ATTACH_HINT_MENU"] = "Rechtsklick auf einen leeren Platz: nach Kategorie anhängen"

@@ -32,7 +32,6 @@ L["SEND_TO_CHARACTER_NONE"] = "Aucun autre personnage de votre faction et de vos
 L["SEND_TO_FRIENDS_EMPTY"] = "Aucun personnage dans votre liste d'amis"
 L["SEND_TO_GUILD_NONE"] = "Vous n'êtes pas dans une guilde"
 L["SEND_TO_GUILD_EMPTY"] = "Aucun autre membre de guilde chargé"
-L["NAME_RANGE"] = "%s - %s"
 L["SEND_ATTACH_HINT_ALL"] = "Alt-clic sur un objet des sacs : joindre toutes ses piles"
 L["SEND_ATTACH_HINT_REMOVE"] = "Alt-clic droit : retirer toutes les pièces jointes"
 L["SEND_ATTACH_HINT_MENU"] = "Clic droit sur un emplacement vide : joindre par catégorie"

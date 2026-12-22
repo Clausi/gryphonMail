@@ -28,7 +28,7 @@ local SEARCH_OFFSET_Y = -36
 local DROPDOWN_WIDTH = 84
 local DROPDOWN_OFFSET_X = 64
 -- The dropdown is anchored at its vertical center, on the center line of the search box: the
--- filter dropdown template is 18 high.
+-- filter button is 18 high.
 local DROPDOWN_CENTER_Y = SEARCH_OFFSET_Y - SEARCH_HEIGHT / 2
 
 MailFilters.PRESET_ALL = "all"
@@ -180,7 +180,7 @@ function PresetFilter:Set(key)
         return
     end
     self.activeKey = key
-    self.dropdown:ValidateResetState()
+    self.dropdown:UpdateReset()
     self.onChange()
 end
 
@@ -195,16 +195,6 @@ end
 function MailFilters:CreatePresetDropdown(parent, frameName, layout, onChange, onDataChange)
     local filter = setmetatable({ activeKey = MailFilters.PRESET_ALL, onChange = onChange }, PresetFilter)
 
-    local dropdown = CreateFrame("DropdownButton", frameName, parent, "WowStyle1FilterDropdownTemplate")
-    -- The template sizes itself to its text; use a fixed width so it fits next to the search box.
-    dropdown.resizeToText = false
-    dropdown:SetWidth(DROPDOWN_WIDTH)
-    dropdown:SetPoint("LEFT", MailFrame, "TOPLEFT", DROPDOWN_OFFSET_X, DROPDOWN_CENTER_Y)
-    filter.dropdown = dropdown
-
-    local function IsSelected(key)
-        return key == filter.activeKey
-    end
     local function Select(key)
         filter:Set(key)
         if PRESETS[key].onSelect then
@@ -212,27 +202,29 @@ function MailFilters:CreatePresetDropdown(parent, frameName, layout, onChange, o
         end
     end
 
-    -- The filter template always shows "Filter" and its reset button uses the callbacks below, so the
-    -- menu is only built while open.
-    ns.SetupMenuOnDemand(dropdown, function(_, rootDescription)
-        rootDescription:SetTag("MENU_GRYPHONMAIL_FILTER")
+    -- Built on every open; an own menu (Core/Menu.lua), not Blizzard's.
+    local function GenerateMenu(root)
         for _, key in ipairs(layout) do
             local preset = PRESETS[key]
             if key == MailFilters.DIVIDER then
-                rootDescription:CreateDivider()
+                root:AddDivider()
             elseif not preset.isAvailable or preset.isAvailable() then
-                rootDescription:CreateRadio(L[preset.label], IsSelected, Select, key)
+                root:AddButton(L[preset.label], function()
+                    Select(key)
+                end):SetRadio(key == filter.activeKey)
             end
         end
-    end)
+    end
 
-    -- The template's reset button (shown while a preset is active) goes back to all mails.
-    dropdown:SetIsDefaultCallback(function()
+    -- The reset button (shown while a preset is active) goes back to all mails.
+    local dropdown = ns.Menu.CreateFilterButton(parent, frameName, GenerateMenu, function()
         return filter.activeKey == MailFilters.PRESET_ALL
-    end)
-    dropdown:SetDefaultCallback(function()
+    end, function()
         filter:Reset()
     end)
+    dropdown:SetWidth(DROPDOWN_WIDTH)
+    dropdown:SetPoint("LEFT", MailFrame, "TOPLEFT", DROPDOWN_OFFSET_X, DROPDOWN_CENTER_Y)
+    filter.dropdown = dropdown
 
     -- Preset keys of the people presets equal the contact kinds.
     Contacts:OnUpdate(function(kind)

@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Long lists in the recipient dropdown and the attach menu (favorites, friends, guild members,
+  recent allies, items) scroll instead of being split into submenus by name range.
+
+### Fixed
+
+- After a GryphonMail dropdown or menu was opened, the dropdowns of the damage meter could fail in
+  combat with errors about secret values. The filter, recipient and attach menus are now own menus
+  instead of Blizzard's menu system.
+
 ## [2.0.1] - 2026-11-28
 
 ### Fixed

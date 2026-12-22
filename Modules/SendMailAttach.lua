@@ -122,10 +122,6 @@ local function ByName(a, b)
     return a.name < b.name
 end
 
-local function GetName(entry)
-    return entry.name
-end
-
 -- Adds a child group (class, subclass or item) to parent.children, counting one stack of
 -- stackCount items.
 local function CountChild(parent, id, stackCount, create)
@@ -223,16 +219,6 @@ local function OnMenuAttached(info)
     end
 end
 
--- The text of an entry is set again each time the menu is refreshed. Entries with nothing left are
--- gray; a click on them attaches nothing.
-local function SetEntryText(description, getText)
-    description:AddInitializer(function(frame)
-        if frame.fontString then
-            frame.fontString:SetTextToFit(getText())
-        end
-    end)
-end
-
 -- name: the plain name; display: the name with icon and quality color (optional).
 local function GetEntryText(name, group, display)
     if group.count <= 0 then
@@ -241,32 +227,30 @@ local function GetEntryText(name, group, display)
     return FormatEntry(display or name, group)
 end
 
--- A submenu entry (without callback) or a button.
-local function AddEntry(description, name, group, display, callback)
-    local getText = function()
+-- The text of an entry is read again each time the menu is refreshed. Entries with nothing left
+-- are gray; a click on them attaches nothing.
+local function GetTextFunction(name, group, display)
+    return function()
         return GetEntryText(name, group, display)
     end
-    local entry = description:CreateButton(getText(), callback)
-    SetEntryText(entry, getText)
-    return entry
 end
 
--- The callback's response overrides the default one: Refresh keeps the menu open and sets the texts
--- of this menu and its parent menus again, CloseAll closes it.
+local function AddSubmenu(node, name, group)
+    return node:AddSubmenu(GetTextFunction(name, group))
+end
+
+-- Returning true keeps the menu open and reads the texts of all open menus again.
 -- subject: written into an empty subject line (the plain name of the item or category).
-local function AddAttachButton(description, name, group, matches, display, subject)
-    return AddEntry(description, name, group, display, function()
+local function AddAttachButton(node, name, group, matches, display, subject)
+    return node:AddButton(GetTextFunction(name, group, display), function()
         AttachMatching(matches, OnMenuAttached, subject)
-        if ns.db.attachKeepMenuOpen then
-            return MenuResponse.Refresh
-        end
-        return MenuResponse.CloseAll
+        return ns.db.attachKeepMenuOpen
     end)
 end
 
 -- Icon and name in the item's quality color, e.g. "[icon] Iron Ore (3 stacks, 60 items)". Gray
 -- without the quality color when nothing is left.
-local function AddItemButton(description, item)
+local function AddItemButton(node, item)
     local display, name = item.name, item.name
     if item.quality then
         local _, _, _, hex = C_Item.GetItemQualityColor(item.quality)
@@ -276,48 +260,47 @@ local function AddItemButton(description, item)
         local icon = ("|T%d:16|t "):format(item.icon)
         display, name = icon .. display, icon .. name
     end
-    local button = AddAttachButton(description, name, item, MatchesItem(item.id), display, item.name)
+    local button = AddAttachButton(node, name, item, MatchesItem(item.id), display, item.name)
     button:SetTooltip(function(tooltip)
         tooltip:SetItemByID(item.id)
     end)
 end
 
 -- Submenu of a subclass: "All" (if there is more than one item) and each item. A long list (e.g.
--- many armor pieces) is split into name ranges.
-local function AddSubClass(description, class, subClass)
-    local submenu = AddEntry(description, subClass.name, subClass)
+-- many armor pieces) scrolls.
+local function AddSubClass(node, class, subClass)
+    local submenu = AddSubmenu(node, subClass.name, subClass)
     if #subClass.children > 1 then
         AddAttachButton(submenu, L["SEND_ATTACH_ALL"], subClass, MatchesClass(class.id, subClass.id), nil,
             subClass.name)
-        submenu:CreateDivider()
+        submenu:AddDivider()
     end
-    ns.AddMenuEntries(submenu, subClass.children, AddItemButton, GetName)
+    for _, item in ipairs(subClass.children) do
+        AddItemButton(submenu, item)
+    end
 end
 
 -- One submenu per item class: "All" (if there is more than one subclass) and each subclass, with
--- the items in a third level. Item classes and their subclasses stay below the 20 entries per menu
--- of ns.AddMenuEntries.
-local function GenerateCategoryMenu(_, rootDescription)
-    rootDescription:SetTag("MENU_GRYPHONMAIL_SEND_ATTACH")
+-- the items in a third level. An own menu (Core/Menu.lua), not Blizzard's.
+local function GenerateCategoryMenu(menu)
     local root, poor = CollectCategories()
     menuState.root, menuState.poor, menuState.free = root, poor, CountFreeSlots()
 
-    local getTitle = function()
+    menu:AddTitle(function()
         return L["SEND_ATTACH_MENU"]:format(menuState.free)
-    end
-    SetEntryText(rootDescription:CreateTitle(getTitle()), getTitle)
+    end)
 
     local classes = root.children
     if #classes == 0 then
-        rootDescription:CreateTitle(GRAY_FONT_COLOR:WrapTextInColorCode(L["SEND_ATTACH_NONE"]))
+        menu:AddTitle(GRAY_FONT_COLOR:WrapTextInColorCode(L["SEND_ATTACH_NONE"]))
         return
     end
 
     for _, class in ipairs(classes) do
-        local submenu = AddEntry(rootDescription, class.name, class)
+        local submenu = AddSubmenu(menu, class.name, class)
         if #class.children > 1 then
             AddAttachButton(submenu, L["SEND_ATTACH_ALL"], class, MatchesClass(class.id), nil, class.name)
-            submenu:CreateDivider()
+            submenu:AddDivider()
         end
         for _, subClass in ipairs(class.children) do
             AddSubClass(submenu, class, subClass)
@@ -325,8 +308,8 @@ local function GenerateCategoryMenu(_, rootDescription)
     end
 
     if poor.count > 0 then
-        rootDescription:CreateDivider()
-        AddAttachButton(rootDescription, L["SEND_ATTACH_POOR"], poor, function(info)
+        menu:AddDivider()
+        AddAttachButton(menu, L["SEND_ATTACH_POOR"], poor, function(info)
             return info.quality == QUALITY_POOR
         end, nil, L["SEND_ATTACH_POOR"])
     end
@@ -348,7 +331,7 @@ local function OnAttachmentClick(self, button)
     if IsAltKeyDown() then
         RemoveAll()
     elseif clickedEmptySlot then
-        MenuUtil.CreateContextMenu(self, GenerateCategoryMenu)
+        ns.Menu.Open(self, GenerateCategoryMenu)
     end
 end
 

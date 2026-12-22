@@ -3,7 +3,8 @@ local L = ns.L
 
 -- Dropdown next to the "To" field of the "Send Mail" tab to pick a recipient: own characters and
 -- favorites, plus submenus with friends, guild members and recent allies. The last entry adds the
--- name in the "To" field to the favorites or removes it.
+-- name in the "To" field to the favorites or removes it. An own menu (Core/Menu.lua); long lists
+-- scroll.
 local SendMailRecipients = ns:RegisterModule("SendMailRecipients")
 local InboxView = ns.modules.InboxView
 local Characters = ns.modules.Characters
@@ -33,109 +34,90 @@ local function ClassColored(name, class)
 end
 
 -- name: a normalized name (Names.Normalize); shown and entered in its display form.
-local function AddRecipient(description, name, class)
+local function AddRecipient(node, name, class)
     local displayName = ns.Names.ToDisplay(name)
-    description:CreateButton(ClassColored(displayName, class), function()
+    node:AddButton(ClassColored(displayName, class), function()
         SelectRecipient(displayName)
     end)
 end
 
-local function AddNote(description, text)
-    description:CreateTitle(GRAY_FONT_COLOR:WrapTextInColorCode(text))
+local function AddNote(node, text)
+    node:AddTitle(GRAY_FONT_COLOR:WrapTextInColorCode(text))
 end
 
-local function AddOwnCharacters(rootDescription)
-    rootDescription:CreateTitle(L["FILTER_ALTS"])
+local function AddOwnCharacters(root)
+    root:AddTitle(L["FILTER_ALTS"])
 
     local count = 0
     for _, character in ipairs(Characters:GetCharacters()) do
         -- Only characters of the same faction and realm (Forever: ruleset) can receive mail from this one.
         if character.canMail then
-            AddRecipient(rootDescription, character.fullName, character.class)
+            AddRecipient(root, character.fullName, character.class)
             count = count + 1
         end
     end
 
     if count == 0 then
-        AddNote(rootDescription, L["SEND_TO_CHARACTER_NONE"])
+        AddNote(root, L["SEND_TO_CHARACTER_NONE"])
     end
 end
 
-local function AddFavorite(description, favorite)
-    AddRecipient(description, favorite.name, favorite.class)
-end
-
-local function GetFavoriteFirstName(favorite)
-    return ns.Names.GetFirstName(favorite.name)
-end
-
--- Favorites that can receive mail from this character (Characters:CanMail); long lists are split
--- into name ranges like the contacts.
-local function AddFavorites(rootDescription)
-    rootDescription:CreateTitle(FAVORITE_ICON .. L["FILTER_FAVORITES"])
-    local favorites = {}
+-- Favorites that can receive mail from this character (Characters:CanMail).
+local function AddFavorites(root)
+    root:AddTitle(FAVORITE_ICON .. L["FILTER_FAVORITES"])
+    local count = 0
     for _, favorite in ipairs(Favorites:GetList()) do
         if favorite.canMail then
-            favorites[#favorites + 1] = favorite
+            AddRecipient(root, favorite.name, favorite.class)
+            count = count + 1
         end
     end
-    if #favorites == 0 then
-        AddNote(rootDescription, L["SEND_TO_FAVORITES_NONE"])
-    else
-        ns.AddMenuEntries(rootDescription, favorites, AddFavorite, GetFavoriteFirstName)
+    if count == 0 then
+        AddNote(root, L["SEND_TO_FAVORITES_NONE"])
     end
 end
 
 -- Adds the name in the "To" field to the favorites, or removes it if it is one. Disabled while the
 -- field is empty. The labels leave out the name, so the menu stays narrow.
-local function AddFavoriteToggle(rootDescription)
+local function AddFavoriteToggle(root)
     local text = strtrim(SendMailNameEditBox:GetText() or "")
     if text == "" then
         local label = FAVORITE_ICON .. GRAY_FONT_COLOR:WrapTextInColorCode(L["SEND_TO_FAV_ADD"])
-        rootDescription:CreateButton(label):SetEnabled(false)
+        root:AddButton(label):SetEnabled(false)
     elseif Favorites:Contains(text) then
-        rootDescription:CreateButton(REMOVE_FAVORITE_ICON .. L["SEND_TO_FAV_REMOVE"], function()
+        root:AddButton(REMOVE_FAVORITE_ICON .. L["SEND_TO_FAV_REMOVE"], function()
             Favorites:Remove(text)
         end)
     else
-        rootDescription:CreateButton(FAVORITE_ICON .. L["SEND_TO_FAV_ADD"], function()
+        root:AddButton(FAVORITE_ICON .. L["SEND_TO_FAV_ADD"], function()
             Favorites:Add(text)
         end)
     end
-end
-
-local function AddContact(description, contact)
-    AddRecipient(description, contact.name, contact.class)
-end
-
--- Long lists are split into name ranges by first name ("Abby - Fiona").
-local function GetContactFirstName(contact)
-    return ns.Names.GetFirstName(contact.name)
 end
 
 -- Submenu with the contacts of one kind (sorted by name), without the logged-in character.
 -- Returns the number of entries.
 local function AddContacts(submenu, kind)
     local playerName = ns.Names.GetPlayerName()
-    local contacts = {}
+    local count = 0
     for _, contact in ipairs(Contacts:GetList(kind)) do
         if contact.name ~= playerName then
-            contacts[#contacts + 1] = contact
+            AddRecipient(submenu, contact.name, contact.class)
+            count = count + 1
         end
     end
-    ns.AddMenuEntries(submenu, contacts, AddContact, GetContactFirstName)
-    return #contacts
+    return count
 end
 
-local function AddFriends(rootDescription)
-    local submenu = rootDescription:CreateButton(L["FILTER_FRIENDS"])
+local function AddFriends(root)
+    local submenu = root:AddSubmenu(L["FILTER_FRIENDS"])
     if AddContacts(submenu, Contacts.FRIENDS) == 0 then
         AddNote(submenu, L["SEND_TO_FRIENDS_EMPTY"])
     end
 end
 
-local function AddGuild(rootDescription)
-    local submenu = rootDescription:CreateButton(L["FILTER_GUILD"])
+local function AddGuild(root)
+    local submenu = root:AddSubmenu(L["FILTER_GUILD"])
     if not IsInGuild() then
         AddNote(submenu, L["SEND_TO_GUILD_NONE"])
     elseif AddContacts(submenu, Contacts.GUILD) == 0 then
@@ -143,11 +125,11 @@ local function AddGuild(rootDescription)
     end
 end
 
-local function AddRecentAllies(rootDescription)
+local function AddRecentAllies(root)
     if not Contacts:IsRecentAlliesEnabled() then
         return
     end
-    local submenu = rootDescription:CreateButton(L["FILTER_RECENT_ALLIES"])
+    local submenu = root:AddSubmenu(L["FILTER_RECENT_ALLIES"])
     if not Contacts:IsRecentAlliesReady() then
         AddNote(submenu, L["RECENT_ALLIES_NOT_LOADED"])
     elseif AddContacts(submenu, Contacts.RECENT_ALLIES) == 0 then
@@ -155,28 +137,23 @@ local function AddRecentAllies(rootDescription)
     end
 end
 
--- Runs every time the menu opens (the dropdown regenerates it), so removed or new characters and
--- contacts show up without extra work.
-local function GenerateMenu(_, rootDescription)
-    rootDescription:SetTag("MENU_GRYPHONMAIL_SEND_RECIPIENT")
-    AddOwnCharacters(rootDescription)
-    rootDescription:CreateDivider()
-    AddFavorites(rootDescription)
-    rootDescription:CreateDivider()
-    AddFriends(rootDescription)
-    AddGuild(rootDescription)
-    AddRecentAllies(rootDescription)
-    rootDescription:CreateDivider()
-    AddFavoriteToggle(rootDescription)
+-- Runs every time the menu opens, so removed or new characters and contacts show up without extra
+-- work. The menu is only built while open: with all contacts it can take hundreds of KB.
+local function GenerateMenu(root)
+    AddOwnCharacters(root)
+    root:AddDivider()
+    AddFavorites(root)
+    root:AddDivider()
+    AddFriends(root)
+    AddGuild(root)
+    AddRecentAllies(root)
+    root:AddDivider()
+    AddFavoriteToggle(root)
 end
 
 local function CreateDropdown()
-    local dropdown = CreateFrame("DropdownButton", "GryphonMailSendRecipientDropdown", SendMailFrame,
-        "WowStyle1ArrowDropdownTemplate")
+    local dropdown = ns.Menu.CreateArrowButton(SendMailFrame, "GryphonMailSendRecipientDropdown", GenerateMenu)
     dropdown:SetPoint("LEFT", SendMailNameEditBox, "RIGHT", DROPDOWN_OFFSET_X, 0)
-    -- The menu (all characters, friends, guild members and recent allies) can take hundreds of KB; this arrow
-    -- dropdown shows no selection text, so it is only built while open.
-    ns.SetupMenuOnDemand(dropdown, GenerateMenu)
 
     dropdown:HookScript("OnEnter", function(self)
         GameTooltip:SetOwner(self, "ANCHOR_RIGHT")
