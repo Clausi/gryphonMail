@@ -35,7 +35,6 @@ L["SEND_TO_CHARACTER_NONE"] = "No other characters of your faction and ruleset k
 L["SEND_TO_FRIENDS_EMPTY"] = "No other characters on your friends list"
 L["SEND_TO_GUILD_NONE"] = "You are not in a guild"
 L["SEND_TO_GUILD_EMPTY"] = "No other guild members loaded"
-L["NAME_RANGE"] = "%s - %s"
 L["SEND_ATTACH_HINT_ALL"] = "Alt-click an item in your bags: attach all its stacks"
 L["SEND_ATTACH_HINT_REMOVE"] = "Alt-right-click: remove all attachments"
 L["SEND_ATTACH_HINT_MENU"] = "Right-click an empty slot: attach by category"

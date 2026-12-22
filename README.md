@@ -92,7 +92,7 @@ GryphonMail/
 ├── Core/
 │   ├── Init.lua           # Namespace, module registry, event dispatcher
 │   ├── Compat.lua         # Access to Blizzard mail frame internals and APIs
-│   ├── Util.lua           # Print/Debug helpers, debug memory output, on-demand dropdown menus, long menus split into name ranges, defaults
+│   ├── Util.lua           # Print/Debug helpers, debug memory output, defaults
 │   ├── Names.lua          # Character names per client ("First Surname" / "Name-Realm"): build, compare, show
 │   ├── Suggestions.lua    # Suggestion list below an edit box (search boxes, add favorite dialog)
 │   ├── OptionsPanel.lua   # Options page from own controls on a canvas (no Blizzard settings list, avoids taint)

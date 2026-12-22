@@ -75,9 +75,6 @@ read_globals = {
     "SetSendMailShowing",
     -- UI helpers
     "ButtonFrameTemplate_HideButtonBar",
-    "DropdownButtonMixin",
-    "MenuResponse",
-    "MenuUtil",
     "GameTooltip_AddMoneyLine",
     "GameTooltip_Hide",
     "PanelTemplates_DeselectTab",
