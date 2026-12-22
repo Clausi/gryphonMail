@@ -96,6 +96,7 @@ GryphonMail/
 │   ├── Names.lua          # Character names per client ("First Surname" / "Name-Realm"): build, compare, show
 │   ├── Suggestions.lua    # Suggestion list below an edit box (search boxes, add favorite dialog)
 │   ├── OptionsPanel.lua   # Options page from own controls on a canvas (no Blizzard settings list, avoids taint)
+│   ├── Menu.lua           # Own dropdown and context menus with submenus and scrolling lists (no Blizzard menus, avoids taint)
 │   └── Main.lua           # Bootstrap: saved variables, module lifecycle, slash commands
 └── Modules/
     ├── Characters.lua     # Remembers the account's own characters (saved on login)
