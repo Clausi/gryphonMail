@@ -28,6 +28,7 @@ Core\Util.lua
 Core\Names.lua
 Core\Suggestions.lua
 Core\OptionsPanel.lua
+Core\Menu.lua
 
 # Modules
 Modules\Characters.lua
