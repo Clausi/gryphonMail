@@ -44,6 +44,7 @@ read_globals = {
     "C_GuildInfo",
     "C_Item",
     "C_RecentAllies",
+    "C_Texture",
     "C_Timer",
     "GetMoney",
     "GetTime",
