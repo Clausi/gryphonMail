@@ -7,6 +7,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Changed
+
+- Retail: updated for patch 12.1.7 (interface 120107).
+
 ## [2.0.2] - 2026-12-22
 
 ### Changed

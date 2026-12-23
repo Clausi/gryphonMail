@@ -10,7 +10,7 @@ file only adds what is specific to GryphonMail.
 ## Target clients
 
 - One package for WoW Forever (16001, `_forever_`, `forever` branch of wow-ui-source) and Retail
-  (120105, `_retail_`, `live` branch), both listed in `## Interface:`. Both use the Mainline UI and
+  (120107, `_retail_`, `live` branch), both listed in `## Interface:`. Both use the Mainline UI and
   API; the mail frame is the load-on-demand `Blizzard_MailFrame/`. Check both branches when hooking
   Blizzard code.
 - Classic Era, Anniversary and MoP Classic are no longer supported: 1.2.4 was the last version for
