@@ -15,8 +15,9 @@ file only adds what is specific to GryphonMail.
   Blizzard code.
 - Classic Era, Anniversary and MoP Classic are no longer supported: 1.2.4 was the last version for
   them. Do not add code for them.
-- Client differences go through `Core/Compat.lua` (inbox update and page buttons, names with or
-  without realm).
+- Client differences go through `Core/Compat.lua` (names with or without realm, friend list). Since
+  Retail 12.1.7 both clients have the same mail frame (`MailMixin`, `InboxMixin`); the inbox
+  wrappers in `Compat.lua` stay as the single place that touches it.
 - `Core/Names.lua` and `Core/Menu.lua` are shared with the other addons (masters in
   `~/.claude/shared/Core/`, synced with `sync-shared.sh`): change the master, not this copy.
 
