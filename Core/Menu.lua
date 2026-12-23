@@ -11,9 +11,16 @@ local _, ns = ...
 --   node:AddButton(text, onClick) -> entry; onClick(entry) returns true to keep the menu open (its
 --     texts are read again), anything else closes it
 --   node:AddSubmenu(text) -> node of the submenu, opened on mouseover
---   entry:SetEnabled(enabled), entry:SetTooltip(func(tooltip)), entry:SetRadio(selected)
+--   entry:SetEnabled(enabled), entry:SetTooltip(func(tooltip)), entry:SetRadio(selected),
+--     entry:SetCheckbox(checked)
 -- text may be a function, called each time the entry is shown. Long lists scroll; only the visible
 -- rows are frames, so a guild with hundreds of members stays cheap.
+--
+-- Buttons that open a menu: Menu.CreateArrowButton, Menu.CreateFilterButton and
+-- Menu.CreateSelectButton (shows the text of the selected radio entry). Any other frame can open a
+-- context menu with Menu.Open(owner, generator).
+--
+-- Shared file: the master is ~/.claude/shared/Core/Menu.lua (see sync-shared.sh).
 local Menu = {}
 ns.Menu = Menu
 
@@ -27,11 +34,35 @@ local PADDING_X = 18
 local PADDING_TOP = 11
 local PADDING_BOTTOM = 12
 local SCROLL_BAR_SPACE = 24
-local MARK_SPACE = 16
 local ARROW_SPACE = 20
 
-local RADIO_ATLAS = "common-dropdown-tickradial"
-local RADIO_SELECTED_ATLAS = "common-dropdown-icon-radialtick-yellow"
+-- Marks as in Blizzard's menus (MenuVariants.CreateRadio / CreateCheckbox): the empty mark, the
+-- mark shown on top of it when selected, their offsets and the gap to the text. space is the
+-- fallback width if the atlas size is unknown.
+local MARKS = {
+    radio = {
+        atlas = "common-dropdown-tickradial",
+        selectedAtlas = "common-dropdown-icon-radialtick-yellow",
+        x = -3, selectedPoint = "TOPLEFT", selectedX = 0, selectedY = 0, gap = 1, space = 16,
+    },
+    check = {
+        atlas = "common-dropdown-ticksquare",
+        selectedAtlas = "common-dropdown-icon-checkmark-yellow",
+        x = 0, selectedPoint = "CENTER", selectedX = 2, selectedY = 1, gap = 7, space = 21,
+    },
+}
+
+-- Space from the row's left edge to the text of an entry with this mark.
+local function GetMarkSpace(mark)
+    if not mark.measured then
+        mark.measured = true
+        local info = C_Texture.GetAtlasInfo(mark.atlas)
+        if info and info.width then
+            mark.space = mark.x + info.width + mark.gap
+        end
+    end
+    return mark.space
+end
 
 local Entry = {}
 Entry.__index = Entry
@@ -47,7 +78,12 @@ function Entry:SetTooltip(func)
 end
 
 function Entry:SetRadio(selected)
-    self.radio = selected == true
+    self.mark, self.checked = MARKS.radio, selected == true
+    return self
+end
+
+function Entry:SetCheckbox(checked)
+    self.mark, self.checked = MARKS.check, checked == true
     return self
 end
 
@@ -175,11 +211,7 @@ local function CreateRow(level)
     highlight:SetBlendMode("ADD")
     row:SetHighlightTexture(highlight)
     row.mark = row:CreateTexture(nil, "ARTWORK")
-    row.mark:SetAtlas(RADIO_ATLAS, true)
-    row.mark:SetPoint("LEFT", -3, 0)
     row.markSelected = row:CreateTexture(nil, "ARTWORK", nil, 1)
-    row.markSelected:SetAtlas(RADIO_SELECTED_ATLAS, true)
-    row.markSelected:SetPoint("TOPLEFT", row.mark)
     row.arrow = row:CreateTexture(nil, "ARTWORK")
     row.arrow:SetTexture("Interface\\ChatFrame\\ChatFrameExpandArrow")
     row.arrow:SetSize(16, 16)
@@ -206,9 +238,19 @@ local function BindRow(row, entry, level)
     row.divider:SetShown(isDivider)
     row.text:SetShown(not isDivider)
     row.arrow:SetShown(entry.submenu ~= nil)
-    row.mark:SetShown(entry.radio ~= nil)
-    row.markSelected:SetShown(entry.radio == true)
-    row.text:SetPoint("LEFT", level.hasMarks and MARK_SPACE or 0, 0)
+    local mark = entry.mark
+    row.mark:SetShown(mark ~= nil)
+    row.markSelected:SetShown(mark ~= nil and entry.checked)
+    if mark and row.markKind ~= mark then
+        row.markKind = mark
+        row.mark:SetAtlas(mark.atlas, true)
+        row.mark:ClearAllPoints()
+        row.mark:SetPoint("LEFT", mark.x, 0)
+        row.markSelected:SetAtlas(mark.selectedAtlas, true)
+        row.markSelected:ClearAllPoints()
+        row.markSelected:SetPoint(mark.selectedPoint, row.mark, mark.selectedPoint, mark.selectedX, mark.selectedY)
+    end
+    row.text:SetPoint("LEFT", level.markSpace, 0)
     row.text:SetPoint("RIGHT", entry.submenu and -ARROW_SPACE or 0, 0)
     if not isDivider then
         local font = "GameFontHighlight"
@@ -329,22 +371,29 @@ end
 local function Layout(level, keepScroll)
     local entries = level.node.entries
     local offsets = { heights = {} }
-    local hasMarks, hasArrows, textWidth, height = false, false, 0, 0
+    local markSpace, hasArrows, textWidth, height = 0, false, 0, 0
     for i, entry in ipairs(entries) do
         local rowHeight = entry.kind == "divider" and DIVIDER_HEIGHT or ROW_HEIGHT
         offsets[i], offsets.heights[i] = height, rowHeight
         height = height + rowHeight
         if entry.kind ~= "divider" then
-            hasMarks = hasMarks or entry.radio ~= nil
+            if entry.mark then
+                markSpace = math.max(markSpace, GetMarkSpace(entry.mark))
+            end
             hasArrows = hasArrows or entry.submenu ~= nil
             textWidth = math.max(textWidth, MeasureText(entry, entry.kind == "title" and "GameFontNormal"
                 or "GameFontHighlight"))
         end
     end
-    level.offsets, level.hasMarks = offsets, hasMarks
+    level.offsets, level.markSpace = offsets, markSpace
 
-    local width = math.ceil(textWidth) + (hasMarks and MARK_SPACE or 0) + (hasArrows and ARROW_SPACE or 0)
+    local width = math.ceil(textWidth) + markSpace + (hasArrows and ARROW_SPACE or 0)
     width = math.max(width, MIN_WIDTH)
+    local owner = state.owner
+    if level.depth == 1 and owner and owner.menuWidthExtra then
+        -- As wide as the owner's visible button (menuWidthExtra: how far it reaches beyond the frame).
+        width = math.max(width, math.ceil(owner:GetWidth() + owner.menuWidthExtra) - 2 * PADDING_X)
+    end
     local listHeight = math.min(height, MAX_LIST_HEIGHT)
     local scrolls = height > MAX_LIST_HEIGHT
     level.listHeight = listHeight
@@ -439,6 +488,7 @@ local ARROW_ATLAS = {
     down = "common-dropdown-a-button-pressed",
     downOver = "common-dropdown-a-button-pressedhover",
     open = "common-dropdown-a-button-open",
+    disabled = "common-dropdown-a-button-disabled",
 }
 local FILTER_ATLAS = {
     normal = "common-dropdown-b-button",
@@ -448,11 +498,14 @@ local FILTER_ATLAS = {
     open = "common-dropdown-b-button-open",
 }
 
-local function SetupButtonStates(button, texture, atlases)
+-- Shows the atlas of the button's state on texture. onMenuClosed runs after the menu closed.
+local function SetupButtonStates(button, texture, atlases, onMenuClosed)
     local over, down = false, false
     local function Update()
         local atlas = atlases.normal
-        if down and over then
+        if not button:IsEnabled() and atlases.disabled then
+            atlas = atlases.disabled
+        elseif down and over then
             atlas = atlases.downOver
         elseif over then
             atlas = atlases.over
@@ -479,8 +532,21 @@ local function SetupButtonStates(button, texture, atlases)
         down = false
         Update()
     end)
+    button:HookScript("OnEnable", Update)
+    button:HookScript("OnDisable", function()
+        down = false
+        if Menu.IsOpenFor(button) then
+            Menu.Close()
+        end
+        Update()
+    end)
     button.OnMenuOpened = Update
-    button.OnMenuClosed = Update
+    button.OnMenuClosed = function()
+        Update()
+        if onMenuClosed then
+            onMenuClosed()
+        end
+    end
     Update()
 end
 
@@ -498,22 +564,26 @@ function Menu.CreateArrowButton(parent, name, generator)
 end
 
 -- "Filter" button with a reset button in its corner (looks like WowStyle1FilterDropdownTemplate).
--- isDefault() hides the reset button, reset() runs when it is clicked. Call button:UpdateReset()
--- after the filter changed.
+-- isDefault() hides the reset button, reset() runs when it is clicked. The reset button is updated
+-- when the menu closes and on show; call button:UpdateReset() after the filter changed elsewhere.
 function Menu.CreateFilterButton(parent, name, generator, isDefault, reset)
     local button = CreateFrame("Button", name, parent)
     button:SetSize(135, 18)
     button.menuOffsetX, button.menuOffsetY = 6, 2
+    local resetButton = CreateFrame("Button", nil, button, "UIResetButtonTemplate")
+    function button:UpdateReset()
+        resetButton:SetShown(not isDefault())
+    end
+
     local background = button:CreateTexture(nil, "BACKGROUND")
     background:SetPoint("TOPLEFT", -4, 4)
     background:SetPoint("BOTTOMRIGHT", 4, -4)
-    SetupButtonStates(button, background, FILTER_ATLAS)
+    SetupButtonStates(button, background, FILTER_ATLAS, button.UpdateReset)
     local text = button:CreateFontString(nil, "OVERLAY", "GameFontNormal")
     text:SetPoint("CENTER")
     text:SetText(FILTER)
     button.Text = text
 
-    local resetButton = CreateFrame("Button", nil, button, "UIResetButtonTemplate")
     resetButton:SetPoint("CENTER", button, "TOPRIGHT", -3, 0)
     resetButton:Hide()
     resetButton:SetScript("OnClick", function(self)
@@ -521,10 +591,64 @@ function Menu.CreateFilterButton(parent, name, generator, isDefault, reset)
         self:Hide()
         PlaySound(SOUNDKIT.IG_MAINMENU_OPTION_CHECKBOX_ON)
     end)
-    function button:UpdateReset()
-        resetButton:SetShown(not isDefault())
-    end
     button:HookScript("OnShow", button.UpdateReset)
+
+    button:SetScript("OnClick", function(self)
+        Menu.Toggle(self, generator)
+    end)
+    return button
+end
+
+-- Text of the first selected radio entry, searched through the submenus as well.
+local function FindSelectedText(node)
+    for _, entry in ipairs(node.entries) do
+        if entry.mark == MARKS.radio and entry.checked then
+            return entry:GetText()
+        end
+        if entry.submenu then
+            local text = FindSelectedText(entry.submenu)
+            if text then
+                return text
+            end
+        end
+    end
+end
+
+-- Dropdown that shows the text of its selected radio entry (looks like WowStyle1DropdownTemplate).
+-- The text is updated when the menu closes and on show; call button:UpdateText() after the value
+-- changed elsewhere. button:SetEnabled(false) greys it out.
+function Menu.CreateSelectButton(parent, name, generator)
+    local button = CreateFrame("Button", name, parent)
+    button:SetSize(120, 25)
+    -- The menu below the text holder, which reaches 8 beyond the button on each side.
+    button.menuOffsetX, button.menuOffsetY, button.menuWidthExtra = -8, 0, 16
+    local background = button:CreateTexture(nil, "BACKGROUND")
+    background:SetAtlas("common-dropdown-textholder", true)
+    background:SetPoint("TOPLEFT", -8, 7)
+    background:SetPoint("BOTTOMRIGHT", 8, -9)
+    local arrow = button:CreateTexture(nil, "OVERLAY")
+    arrow:SetPoint("RIGHT", 1, -3)
+    local text = button:CreateFontString(nil, "OVERLAY", "GameFontHighlight")
+    text:SetWordWrap(false)
+    text:SetJustifyH("LEFT")
+    text:SetHeight(10)
+    text:SetPoint("TOPLEFT", 8, -8)
+    text:SetPoint("TOPRIGHT", arrow, "LEFT")
+    button.Text = text
+
+    function button:UpdateText()
+        local root = NewNode()
+        generator(root)
+        text:SetText(FindSelectedText(root) or "")
+    end
+    SetupButtonStates(button, arrow, ARROW_ATLAS, button.UpdateText)
+    button:HookScript("OnShow", button.UpdateText)
+    button:HookScript("OnEnable", function()
+        text:SetFontObject("GameFontHighlight")
+    end)
+    button:HookScript("OnDisable", function()
+        text:SetFontObject("GameFontDisable")
+    end)
 
     button:SetScript("OnClick", function(self)
         Menu.Toggle(self, generator)
