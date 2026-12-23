@@ -30,7 +30,7 @@ for WoWInterface (BBCode) in [docs/addon-description-wowinterface.txt](docs/addo
 | Client  | Interface | Status    |
 | ------- | --------- | --------- |
 | Forever | 16001     | Supported |
-| Retail  | 120105    | Supported |
+| Retail  | 120107    | Supported |
 
 One package works on both clients, they use the same Mainline UI and API. Client differences are
 handled in `Core/Compat.lua`. Version 1.2.4 is the last version for Classic Era, Anniversary and MoP
