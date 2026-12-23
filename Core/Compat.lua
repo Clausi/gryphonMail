@@ -43,47 +43,24 @@ function Compat.HasCharacterFriendList()
     return check == nil or check() == true
 end
 
--- Forever redraws the inbox with the method InboxFrame:Update() (InboxMixin). Retail uses the
--- global function InboxFrame_Update() instead. Call once InboxFrame exists.
-function Compat.HasInboxUpdateMethod()
-    return InboxFrame ~= nil and InboxFrame.Update ~= nil
-end
-
--- Runs callback(InboxFrame) after every inbox redraw by Blizzard.
+-- Both clients redraw the inbox with the method InboxFrame:Update() (InboxMixin; Retail since 12.1.7,
+-- before that the global InboxFrame_Update). Runs callback(InboxFrame) after every redraw by Blizzard.
 function Compat.HookInboxUpdate(callback)
-    if Compat.HasInboxUpdateMethod() then
-        hooksecurefunc(InboxFrame, "Update", callback)
-    else
-        hooksecurefunc("InboxFrame_Update", function()
-            callback(InboxFrame)
-        end)
-    end
+    hooksecurefunc(InboxFrame, "Update", callback)
 end
 
--- Redraws the inbox with Blizzard's update function.
+-- Redraws the inbox with Blizzard's update method.
 function Compat.UpdateInbox()
-    if Compat.HasInboxUpdateMethod() then
-        InboxFrame:Update()
-    else
-        InboxFrame_Update()
-    end
+    InboxFrame:Update()
 end
 
--- Enables the inbox page buttons. Forever has them as InboxFrame.PrevPageButton / NextPageButton,
--- plus gamepad page turn indicators. Retail has the globals InboxPrevPageButton /
--- InboxNextPageButton.
+-- Enables the inbox page buttons (InboxFrame.PrevPageButton / NextPageButton) and the gamepad page
+-- turn indicators.
 function Compat.SetInboxPageButtonsEnabled(hasPrev, hasNext)
-    if InboxFrame.PrevPageButton then
-        InboxFrame.PrevPageButton:SetEnabled(hasPrev)
-        InboxFrame.NextPageButton:SetEnabled(hasNext)
-        if InboxFrame.PageTurnIndicatorLeft then
-            InboxFrame.PageTurnIndicatorLeft:SetEnabled(hasPrev)
-            InboxFrame.PageTurnIndicatorRight:SetEnabled(hasNext)
-        end
-    else
-        InboxPrevPageButton:SetEnabled(hasPrev)
-        InboxNextPageButton:SetEnabled(hasNext)
-    end
+    InboxFrame.PrevPageButton:SetEnabled(hasPrev)
+    InboxFrame.NextPageButton:SetEnabled(hasNext)
+    InboxFrame.PageTurnIndicatorLeft:SetEnabled(hasPrev)
+    InboxFrame.PageTurnIndicatorRight:SetEnabled(hasNext)
 end
 
 -- "Open All" asks ShouldSkipCurrentMail() and ShouldSkipCurrentAttachment(), which lets the addon
